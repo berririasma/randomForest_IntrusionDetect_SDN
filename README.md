@@ -1,93 +1,276 @@
-# cassiopée
+# 🌐 Environnement Expérimental SDN pour Détection d'Intrusions
 
+Ce projet fournit un environnement complet pour l'étude des attaques réseau dans un contexte SDN (Software-Defined Networking).
 
+## 📋 Table des matières
 
-## Getting started
+1. [Prérequis](#prérequis)
+2. [Architecture](#architecture)
+3. [Installation](#installation)
+4. [Utilisation](#utilisation)
+5. [Description des composants](#description-des-composants)
+6. [Génération de données](#génération-de-données)
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+---
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## 🔧 Prérequis
 
-## Add your files
+- **Linux** (Ubuntu 20.04+ recommandé)
+- **Python 3.9+**
+- **Mininet** 2.3+
+- **Open vSwitch** (OVS)
+- **Ryu SDN Framework** 4.34
 
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+### Vérification de l'installation
+
+```bash
+# Vérifier Mininet
+sudo mn --version
+
+# Vérifier OVS
+ovs-vsctl --version
+
+# Activer l'environnement virtuel et vérifier Ryu
+source ryu_env/bin/activate
+python -c "import ryu; print('Ryu OK')"
+```
+
+---
+
+## 🏗️ Architecture
+
+### Topologie réseau
 
 ```
-cd existing_repo
-git remote add origin https://gitlabense.imtbs-tsp.eu/paul.tulliez/cassiopee.git
-git branch -M main
-git push -uf origin main
+          s1 (Core Switch)
+         /  \
+       s2    s3 (Aggregation Switches)
+      / \    /\
+    h1  h2  h3  h5
+        |       |
+       h4      (Attaquant)
 ```
 
-## Integrate with your tools
+- **Switches** : 3 switches OpenFlow (s1, s2, s3)
+- **Hôtes normaux** : h1, h2, h3, h4 (10.0.0.1 - 10.0.0.4)
+- **Hôte attaquant** : h5 (10.0.0.5)
+- **Contrôleur** : Ryu avec monitoring
 
-* [Set up project integrations](https://gitlabense.imtbs-tsp.eu/paul.tulliez/cassiopee/-/settings/integrations)
+### Composants
 
-## Collaborate with your team
+| Composant | Fichier | Description |
+|-----------|---------|-------------|
+| Topologie | `topos/network_topo.py` | Définition de la topologie Mininet |
+| Contrôleur | `controllers/monitoring_controller.py` | Contrôleur Ryu avec collecte de métriques |
+| Expérience | `scripts/run_experiment.py` | Script d'expérimentation complet |
+| Trafic normal | `scripts/generate_normal_trafic.py` | Génération de trafic légitime |
+| Attaques | `scripts/generate_attacks.py` | Génération d'attaques DoS |
+| Utilitaires | `scripts/utils.py` | Fonctions utilitaires |
 
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+---
 
-## Test and Deploy
+## 🚀 Installation
 
-Use the built-in continuous integration in GitLab.
+```bash
+# 1. Cloner ou accéder au projet
+cd /chemin/vers/cassiop
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+# 2. Installer les dépendances système (si nécessaire)
+sudo ./install.sh
 
-***
+# 3. Activer l'environnement virtuel
+source ryu_env/bin/activate
 
-# Editing this README
+# 4. Vérifier l'installation
+./diagnose.sh
+```
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+---
 
-## Suggestions for a good README
+## 📖 Utilisation
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+### Lancement rapide (recommandé)
 
-## Name
-Choose a self-explaining name for your project.
+```bash
+# Exécute l'expérience complète : contrôleur + topologie + trafic + attaques
+sudo ./run_expe.sh
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+### Lancement manuel (pour debug)
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+```bash
+# Terminal 1 : Lancer le contrôleur
+source ryu_env/bin/activate
+ryu-manager controllers/monitoring_controller.py --verbose
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+# Terminal 2 : Lancer l'expérience
+sudo -E env "PATH=$PATH" python3 scripts/run_experiment.py
+```
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+### Scripts individuels
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+```bash
+# Générer uniquement du trafic normal
+sudo python3 scripts/generate_normal_trafic.py
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+# Générer uniquement des attaques
+sudo python3 scripts/generate_attacks.py
+```
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+---
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+## 📁 Description des composants
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+### 1. Topologie SDN (`topos/network_topo.py`)
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+Définit une topologie en arbre avec :
+- 3 switches OpenFlow
+- 5 hôtes (3 normaux + 2 potentiellement attaquants)
+- Liens avec bande passante configurée
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+```python
+# Structure de la classe
+class SecurityTopo(Topo):
+    def build(self):
+        # Core switch s1
+        # Aggregation switches s2, s3
+        # Hôtes h1-h5
+```
 
-## License
-For open source projects, say how it is licensed.
+### 2. Contrôleur de monitoring (`controllers/monitoring_controller.py`)
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Contrôleur Ryu qui :
+- Gère les flux OpenFlow (learning switch L2)
+- Collecte les statistiques toutes les 5 secondes
+- Génère un fichier CSV avec les métriques
+
+**Métriques collectées :**
+- `timestamp` : Horodatage
+- `src_ip`, `dst_ip` : Adresses IP source/destination
+- `src_port`, `dst_port` : Ports source/destination
+- `protocol` : TCP, UDP ou OTHER
+- `packet_count` : Nombre de paquets
+- `byte_count` : Nombre d'octets
+- `duration` : Durée du flux
+- `packets_per_second` : Débit en paquets/s
+- `bytes_per_second` : Débit en octets/s
+- `label` : normal/attack
+
+### 3. Génération de trafic normal (`scripts/generate_normal_trafic.py`)
+
+Génère du trafic légitime :
+- **Ping** : ICMP entre hôtes (intervalle 0.3-0.5s)
+- **Iperf** : Flux TCP de 30 secondes
+
+### 4. Génération d'attaques (`scripts/generate_attacks.py`)
+
+Attaques disponibles :
+
+| Type | Description | Commande |
+|------|-------------|----------|
+| ICMP Flood | Ping flood (-f) | `ping -f -c 1000 <cible>` |
+| TCP Flood | Connexions TCP massives | `nc -w 1 <cible> 80` en boucle |
+
+### 5. Expérience complète (`scripts/run_experiment.py`)
+
+Orchestration en 3 phases :
+1. **Phase 1** (30s) : Trafic normal (ping + iperf)
+2. **Phase 2** (20s) : Attaques (ICMP flood + TCP flood)
+3. **Phase 3** (10s) : Vérification retour à la normale
+
+---
+
+## 📊 Génération de données
+
+### Fichier de sortie
+
+Le contrôleur génère `network_traffic.csv` avec les métriques réseau.
+
+### Format du CSV
+
+```csv
+timestamp,src_ip,dst_ip,src_port,dst_port,protocol,packet_count,byte_count,duration,packets_per_second,bytes_per_second,label
+2026-01-28 15:30:00,10.0.0.1,10.0.0.2,5001,34567,TCP,1000,150000,10.5,95.24,14285.71,normal
+2026-01-28 15:30:05,10.0.0.5,10.0.0.1,0,0,OTHER,5000,420000,5.0,1000.0,84000.0,attack
+```
+
+### Fichiers de logs
+
+```
+logs/
+├── controller.log      # Logs du contrôleur Ryu
+
+/tmp/
+├── ping_h1_h2.log      # Logs des pings
+├── iperf_server.log    # Logs serveur iperf
+├── iperf_client.log    # Logs client iperf
+├── attack_icmp_flood.log   # Logs attaque ICMP
+├── attack_tcp_flood.log    # Logs attaque TCP
+```
+
+---
+
+## 🔍 Analyse des résultats
+
+### Visualisation rapide
+
+```bash
+# Afficher les premières lignes du dataset
+head -20 network_traffic.csv
+
+# Compter les enregistrements
+wc -l network_traffic.csv
+
+# Filtrer les attaques (si labellisées)
+grep ",attack" network_traffic.csv
+```
+
+### Détection de trafic suspect
+
+Le contrôleur logge automatiquement les flux avec :
+- `packets_per_second > 1000`
+- `bytes_per_second > 1,000,000`
+
+---
+
+## 🛠️ Dépannage
+
+### Erreur "Controller not reachable"
+
+```bash
+# Vérifier que le contrôleur tourne
+ps aux | grep ryu-manager
+
+# Vérifier le port 6653
+netstat -tlnp | grep 6653
+```
+
+### Erreur Mininet
+
+```bash
+# Nettoyer Mininet
+sudo mn -c
+
+# Tuer les processus résiduels
+sudo killall controller ovs-testcontroller
+```
+
+### Vérifier l'environnement
+
+```bash
+./diagnose.sh
+```
+
+---
+
+## 📚 Références
+
+- [Ryu SDN Framework](https://ryu-sdn.org/)
+- [Mininet Documentation](http://mininet.org/)
+- [OpenFlow Specification](https://opennetworking.org/software-defined-standards/specifications/)
+
+---
+
+## 📝 Licence
+
+Projet éducatif - Usage académique uniquement.
