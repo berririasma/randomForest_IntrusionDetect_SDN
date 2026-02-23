@@ -415,7 +415,7 @@ netstat -tlnp | grep 6653
 ### Erreur Mininet
 
 ```bash
-# Nettoyer Mininet
+# Nettoyer Mininet (à utiliser après avoir kill un script  par exemple)
 sudo mn -c
 
 # Tuer les processus résiduels
