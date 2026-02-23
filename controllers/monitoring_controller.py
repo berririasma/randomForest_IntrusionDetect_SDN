@@ -1,6 +1,9 @@
 """
 Contrôleur SDN avec monitoring pour détection d'intrusions
 Collecte : bytes, packets, duration, src/dst IP, ports
+
+Labellisation dynamique : Le label est lu depuis /tmp/sdn_current_label.txt
+Pour changer le label, écrire dans ce fichier depuis le script d'expérience.
 """
 from ryu.base import app_manager
 from ryu.controller import ofp_event
@@ -10,12 +13,16 @@ from ryu.ofproto import ofproto_v1_3
 from ryu.lib.packet import packet, ethernet, ipv4, tcp, udp
 from ryu.lib import hub
 import csv
+import os
 import time
 from datetime import datetime
 
 
 class MonitoringController(app_manager.RyuApp):
     OFP_VERSIONS = [ofproto_v1_3.OFP_VERSION]
+    
+    # Fichier de signal pour le label dynamique
+    LABEL_FILE = '/tmp/sdn_current_label.txt'
 
     def __init__(self, *args, **kwargs):
         super(MonitoringController, self).__init__(*args, **kwargs)
@@ -26,10 +33,24 @@ class MonitoringController(app_manager.RyuApp):
         self.flow_stats = {}
         self.port_stats = {}
         
+        # Label courant (modifiable dynamiquement)
+        self.current_label = 'normal'
+        
+        # Initialiser le fichier de label avec permissions ouvertes
+        # (pour permettre l'écriture par le script d'expérience qui tourne en sudo)
+        with open(self.LABEL_FILE, 'w') as f:
+            f.write('normal')
+        os.chmod(self.LABEL_FILE, 0o666)  # rw-rw-rw-
+        
         # Fichier CSV pour dataset (dans le dossier data/)
-        import os
-        csv_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'network_traffic.csv')
-        os.makedirs(os.path.dirname(csv_path), exist_ok=True)
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.data_dir = os.path.join(base_dir, 'data')
+        os.makedirs(self.data_dir, exist_ok=True)
+        
+        # Nom de fichier avec timestamp pour éviter les écrasements
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        csv_path = os.path.join(self.data_dir, f'network_traffic_{timestamp}.csv')
+        
         self.csv_file = open(csv_path, 'w', newline='')
         self.csv_writer = csv.writer(self.csv_file)
         self.csv_writer.writerow([
@@ -43,6 +64,20 @@ class MonitoringController(app_manager.RyuApp):
         
         self.logger.info("Monitoring Controller demarre")
         self.logger.info("Collecte de metriques activee")
+        self.logger.info("Fichier CSV: %s", csv_path)
+        self.logger.info("Fichier de label: %s", self.LABEL_FILE)
+        
+    def _get_current_label(self):
+        """Lire le label courant depuis le fichier de signal"""
+        try:
+            if os.path.exists(self.LABEL_FILE):
+                with open(self.LABEL_FILE, 'r') as f:
+                    label = f.read().strip()
+                    if label:
+                        return label
+        except Exception as e:
+            self.logger.warning("Erreur lecture label: %s", e)
+        return 'normal'
 
     @set_ev_cls(ofp_event.EventOFPSwitchFeatures, CONFIG_DISPATCHER)
     def switch_features_handler(self, ev):
@@ -104,14 +139,55 @@ class MonitoringController(app_manager.RyuApp):
 
         actions = [parser.OFPActionOutput(out_port)]
 
-        # Installer un flow proactif
+        # Installer un flow proactif avec informations IP/port pour le monitoring
         if out_port != ofproto.OFPP_FLOOD:
-            match = parser.OFPMatch(in_port=in_port, eth_dst=dst, eth_src=src)
+            # Extraire les informations IPv4 si disponibles
+            ip_pkt = pkt.get_protocol(ipv4.ipv4)
+            tcp_pkt = pkt.get_protocol(tcp.tcp)
+            udp_pkt = pkt.get_protocol(udp.udp)
+            
+            if ip_pkt:
+                # Match avec les informations IP pour capturer src_ip et dst_ip
+                if tcp_pkt:
+                    # Flow TCP avec IP et ports
+                    match = parser.OFPMatch(
+                        in_port=in_port,
+                        eth_type=0x0800,  # IPv4
+                        ipv4_src=ip_pkt.src,
+                        ipv4_dst=ip_pkt.dst,
+                        ip_proto=6,  # TCP
+                        tcp_src=tcp_pkt.src_port,
+                        tcp_dst=tcp_pkt.dst_port
+                    )
+                elif udp_pkt:
+                    # Flow UDP avec IP et ports
+                    match = parser.OFPMatch(
+                        in_port=in_port,
+                        eth_type=0x0800,  # IPv4
+                        ipv4_src=ip_pkt.src,
+                        ipv4_dst=ip_pkt.dst,
+                        ip_proto=17,  # UDP
+                        udp_src=udp_pkt.src_port,
+                        udp_dst=udp_pkt.dst_port
+                    )
+                else:
+                    # Flow IP (ICMP, etc.) sans ports
+                    match = parser.OFPMatch(
+                        in_port=in_port,
+                        eth_type=0x0800,  # IPv4
+                        ipv4_src=ip_pkt.src,
+                        ipv4_dst=ip_pkt.dst,
+                        ip_proto=ip_pkt.proto
+                    )
+            else:
+                # Trafic non-IP (ARP, etc.) : match sur MAC seulement
+                match = parser.OFPMatch(in_port=in_port, eth_dst=dst, eth_src=src)
+            
             if msg.buffer_id != ofproto.OFP_NO_BUFFER:
-                self.add_flow(datapath, 1, match, actions, msg.buffer_id, idle_timeout=10)
+                self.add_flow(datapath, 1, match, actions, msg.buffer_id, idle_timeout=30)
                 return
             else:
-                self.add_flow(datapath, 1, match, actions, idle_timeout=10)
+                self.add_flow(datapath, 1, match, actions, idle_timeout=30)
 
         data = None
         if msg.buffer_id == ofproto.OFP_NO_BUFFER:
@@ -158,15 +234,41 @@ class MonitoringController(app_manager.RyuApp):
                 packets_per_sec = 0
                 bytes_per_sec = 0
             
-            # Extraire IPs et ports si disponibles
-            src_ip = match.get('ipv4_src', 'unknown')
-            dst_ip = match.get('ipv4_dst', 'unknown')
-            src_port = match.get('tcp_src', match.get('udp_src', 0))
-            dst_port = match.get('tcp_dst', match.get('udp_dst', 0))
-            protocol = 'TCP' if 'tcp_src' in match else ('UDP' if 'udp_src' in match else 'OTHER')
+            # Extraire IPs si disponibles (depuis les match fields)
+            src_ip = 'unknown'
+            dst_ip = 'unknown'
+            src_port = 0
+            dst_port = 0
+            protocol = 'OTHER'
             
-            # Label par défaut : normal (sera changé manuellement pour les attaques)
-            label = 'normal'
+            # Parcourir les champs de match pour extraire les informations
+            for field in match._fields2:
+                if field[0] == 'ipv4_src':
+                    src_ip = field[1]
+                elif field[0] == 'ipv4_dst':
+                    dst_ip = field[1]
+                elif field[0] == 'tcp_src':
+                    src_port = field[1]
+                    protocol = 'TCP'
+                elif field[0] == 'tcp_dst':
+                    dst_port = field[1]
+                    protocol = 'TCP'
+                elif field[0] == 'udp_src':
+                    src_port = field[1]
+                    protocol = 'UDP'
+                elif field[0] == 'udp_dst':
+                    dst_port = field[1]
+                    protocol = 'UDP'
+                elif field[0] == 'ip_proto':
+                    if field[1] == 1:
+                        protocol = 'ICMP'
+                    elif field[1] == 6:
+                        protocol = 'TCP'
+                    elif field[1] == 17:
+                        protocol = 'UDP'
+            
+            # Obtenir le label courant (dynamiquement depuis fichier de signal)
+            label = self._get_current_label()
             
             # Écrire dans le CSV
             self.csv_writer.writerow([

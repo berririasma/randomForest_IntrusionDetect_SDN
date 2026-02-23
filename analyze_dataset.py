@@ -1,7 +1,7 @@
 import pandas as pd
 import os
 
-csv_path = 'network_traffic.csv'
+csv_path = 'data/network_traffic_20260222_004309.csv'
 
 if not os.path.exists(csv_path):
     print(f"Erreur : Le fichier {csv_path} n'existe pas.")

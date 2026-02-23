@@ -1,4 +1,4 @@
-#!/home/paultulliez/Documents/2A/cassiop/ryu_env/bin/python3.9
+#!/home/paultulliez/Documents/2A/cassiop/cassiopee/ryu_env/bin/python3.9
 import sys
 from babel.messages.frontend import main
 if __name__ == '__main__':

@@ -31,7 +31,7 @@ pip install "oslo.config>=5.2.0,<6.0.0"
 pip install "oslo.i18n>=3.20.0,<4.0.0"
 
 echo "Autres dépendances..."
-pip install eventlet msgpack netaddr routes WebOb tinyrpc
+pip install eventlet msgpack netaddr routes WebOb tinyrpc pandas numpy
 
 echo "Création namespace oslo..."
 SITE="ryu_env/lib/python3.9/site-packages"

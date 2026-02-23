@@ -9,7 +9,9 @@ Ce projet fournit un environnement complet pour l'étude des attaques réseau da
 3. [Installation](#installation)
 4. [Utilisation](#utilisation)
 5. [Description des composants](#description-des-composants)
-6. [Génération de données](#génération-de-données)
+6. [Dataset et Métriques](#dataset-et-métriques)
+7. [Types d'Attaques](#types-dattaques)
+8. [Génération de données](#génération-de-données)
 
 ---
 
@@ -61,10 +63,12 @@ python -c "import ryu; print('Ryu OK')"
 | Composant | Fichier | Description |
 |-----------|---------|-------------|
 | Topologie | `topos/network_topo.py` | Définition de la topologie Mininet |
-| Contrôleur | `controllers/monitoring_controller.py` | Contrôleur Ryu avec collecte de métriques |
-| Expérience | `scripts/run_experiment.py` | Script d'expérimentation complet |
-| Trafic normal | `scripts/generate_normal_trafic.py` | Génération de trafic légitime |
-| Attaques | `scripts/generate_attacks.py` | Génération d'attaques DoS |
+| Contrôleur | `controllers/monitoring_controller.py` | Contrôleur Ryu avec collecte de métriques et labellisation |
+| Expérience complète | `scripts/run_full_experiment.py` | **Script principal** d'expérimentation avec labellisation automatique |
+| Générateur d'attaques | `scripts/attack_generator.py` | Classe modulaire pour tous types d'attaques |
+| Nettoyage dataset | `scripts/clean_and_analyze_dataset.py` | Analyse, nettoyage et normalisation du dataset |
+| Trafic normal | `scripts/generate_normal_trafic.py` | Génération de trafic légitime (léger) |
+| Attaques basiques | `scripts/generate_attacks.py` | Attaques simples (déprécié) |
 | Utilitaires | `scripts/utils.py` | Fonctions utilitaires |
 
 ---
@@ -89,11 +93,33 @@ source ryu_env/bin/activate
 
 ## 📖 Utilisation
 
-### Lancement rapide (recommandé)
+### Lancement de l'expérience complète (recommandé)
 
 ```bash
-# Exécute l'expérience complète : contrôleur + topologie + trafic + attaques
-sudo ./run_expe.sh
+# Terminal 1 : Lancer le contrôleur avec monitoring
+source ryu_env/bin/activate
+ryu-manager controllers/monitoring_controller.py --verbose
+
+# Terminal 2 : Lancer l'expérience complète avec labellisation automatique
+sudo -E env "PATH=$PATH" python3 scripts/run_full_experiment.py
+
+# Options disponibles :
+#   --duration-normal 60    # Durée du trafic normal (secondes)
+#   --duration-attack 20    # Durée de chaque attaque (secondes)
+#   --controller-ip 127.0.0.1
+#   --controller-port 6653
+```
+
+### Après l'expérience : Nettoyer et analyser le dataset
+
+```bash
+# Analyser et nettoyer les données collectées
+python3 scripts/clean_and_analyze_dataset.py --input-dir data/ --output data/final_dataset.csv
+
+# Options :
+#   --no-normalize          # Désactiver la normalisation Min-Max
+#   --keep-unknown-ip       # Garder les lignes sans IP (trafic ARP)
+#   --stats-only            # Afficher uniquement les statistiques
 ```
 
 ### Lancement manuel (pour debug)
@@ -103,7 +129,7 @@ sudo ./run_expe.sh
 source ryu_env/bin/activate
 ryu-manager controllers/monitoring_controller.py --verbose
 
-# Terminal 2 : Lancer l'expérience
+# Terminal 2 : Lancer l'ancienne expérience (moins complète)
 sudo -E env "PATH=$PATH" python3 scripts/run_experiment.py
 ```
 
@@ -113,8 +139,9 @@ sudo -E env "PATH=$PATH" python3 scripts/run_experiment.py
 # Générer uniquement du trafic normal
 sudo python3 scripts/generate_normal_trafic.py
 
-# Générer uniquement des attaques
-sudo python3 scripts/generate_attacks.py
+# Changer manuellement le label (pour tests)
+echo "dos_icmp_flood" > /tmp/sdn_current_label.txt
+# Le contrôleur lira automatiquement ce label pour les prochains enregistrements
 ```
 
 ---
@@ -141,71 +168,211 @@ class SecurityTopo(Topo):
 
 Contrôleur Ryu qui :
 - Gère les flux OpenFlow (learning switch L2)
+- **Installe des flows avec matches IPv4** pour capturer les IPs source/destination
 - Collecte les statistiques toutes les 5 secondes
-- Génère un fichier CSV avec les métriques
+- Génère un fichier CSV horodaté avec les métriques
+- **Labellisation dynamique** via fichier `/tmp/sdn_current_label.txt`
 
-**Métriques collectées :**
-- `timestamp` : Horodatage
-- `src_ip`, `dst_ip` : Adresses IP source/destination
-- `src_port`, `dst_port` : Ports source/destination
-- `protocol` : TCP, UDP ou OTHER
-- `packet_count` : Nombre de paquets
-- `byte_count` : Nombre d'octets
-- `duration` : Durée du flux
-- `packets_per_second` : Débit en paquets/s
-- `bytes_per_second` : Débit en octets/s
-- `label` : normal/attack
+**Métriques collectées (colonnes CSV) :**
 
-### 3. Génération de trafic normal (`scripts/generate_normal_trafic.py`)
+| Colonne | Description |
+|---------|-------------|
+| `timestamp` | Horodatage de la mesure |
+| `src_ip` | Adresse IP source (ex: 10.0.0.1) |
+| `dst_ip` | Adresse IP destination (ex: 10.0.0.2) |
+| `src_port` | Port source TCP/UDP |
+| `dst_port` | Port destination TCP/UDP |
+| `protocol` | TCP, UDP, ICMP ou OTHER |
+| `packet_count` | Nombre total de paquets du flux |
+| `byte_count` | Nombre total d'octets du flux |
+| `duration` | Durée du flux en secondes |
+| `packets_per_second` | Débit en paquets/s (PPS) |
+| `bytes_per_second` | Débit en octets/s (BPS) |
+| `label` | Label du trafic (normal, dos_icmp_flood, etc.) |
 
-Génère du trafic légitime :
-- **Ping** : ICMP entre hôtes (intervalle 0.3-0.5s)
-- **Iperf** : Flux TCP de 30 secondes
+### 3. Générateur d'attaques (`scripts/attack_generator.py`)
 
-### 4. Génération d'attaques (`scripts/generate_attacks.py`)
+Classe modulaire `AttackGenerator` offrant :
 
-Attaques disponibles :
+**Attaques DoS :**
+- `icmp_flood()` : Ping flood (-f)
+- `tcp_syn_flood()` : SYN flood avec hping3 ou netcat
+- `udp_flood()` : UDP flood
 
-| Type | Description | Commande |
-|------|-------------|----------|
-| ICMP Flood | Ping flood (-f) | `ping -f -c 1000 <cible>` |
-| TCP Flood | Connexions TCP massives | `nc -w 1 <cible> 80` en boucle |
+**Saturation de table :**
+- `flow_table_saturation()` : Génère N flux uniques pour remplir la table
 
-### 5. Expérience complète (`scripts/run_experiment.py`)
+**Scans de ports :**
+- `port_scan_horizontal()` : Même port sur plusieurs IPs
+- `port_scan_vertical()` : Plusieurs ports sur une IP
+- `port_scan_stealth()` : Scan lent avec délais aléatoires
 
-Orchestration en 3 phases :
-1. **Phase 1** (30s) : Trafic normal (ping + iperf)
-2. **Phase 2** (20s) : Attaques (ICMP flood + TCP flood)
-3. **Phase 3** (10s) : Vérification retour à la normale
+**Manipulation OpenFlow :**
+- `packet_in_overflow()` : Surcharge du contrôleur par Packet-In
+- `arp_spoofing()` : Usurpation ARP (si arping disponible)
+
+---
+
+## 📊 Dataset et Métriques
+
+### Structure du dataset brut
+
+Le contrôleur génère des fichiers `data/network_traffic_YYYYMMDD_HHMMSS.csv` avec les colonnes :
+
+```csv
+timestamp,src_ip,dst_ip,src_port,dst_port,protocol,packet_count,byte_count,duration,packets_per_second,bytes_per_second,label
+2026-02-21 14:30:00,10.0.0.1,10.0.0.2,5001,34567,TCP,150,22500,10.5,14.29,2142.86,normal
+2026-02-21 14:30:10,10.0.0.5,10.0.0.1,0,0,ICMP,5000,420000,5.0,1000.0,84000.0,dos_icmp_flood
+```
+
+### Labels disponibles
+
+| Label | Catégorie | Description |
+|-------|-----------|-------------|
+| `normal` | Normal | Trafic légitime |
+| `dos_icmp_flood` | DoS | Attaque ICMP flood |
+| `dos_tcp_syn_flood` | DoS | Attaque TCP SYN flood |
+| `dos_udp_flood` | DoS | Attaque UDP flood |
+| `flow_table_saturation` | Saturation | Remplissage table de flux |
+| `scan_horizontal` | Scan | Scan d'un port sur plusieurs IPs |
+| `scan_vertical` | Scan | Scan de plusieurs ports sur une IP |
+| `scan_stealth` | Scan | Scan furtif à délai variable |
+| `openflow_packet_in_overflow` | OpenFlow | Surcharge Packet-In |
+| `openflow_arp_spoofing` | OpenFlow | Usurpation ARP |
+
+### Dataset nettoyé (après traitement)
+
+Le script `clean_and_analyze_dataset.py` ajoute des features dérivées :
+
+| Colonne | Description |
+|---------|-------------|
+| `avg_packet_size` | Taille moyenne des paquets (bytes) |
+| `src_port_well_known` | 1 si port source < 1024 |
+| `dst_port_well_known` | 1 si port destination < 1024 |
+| `dst_port_common` | 1 si port destination commun (80, 443, etc.) |
+| `traffic_intensity` | Catégorie : very_low, low, medium, high, very_high |
+| `same_subnet` | 1 si même sous-réseau /24 |
+| `protocol_encoded` | TCP=0, UDP=1, ICMP=2, OTHER=3 |
+| `label_encoded` | Encodage numérique du label |
+| `attack_category` | Catégorie : normal, dos, scan, saturation, openflow |
+| `*_norm` | Versions normalisées (Min-Max) des colonnes numériques |
+
+---
+
+## 🎯 Types d'Attaques
+
+### 1. DoS (Denial of Service)
+
+```bash
+# ICMP Flood - Surcharge par ping
+ping -f <cible>
+
+# TCP SYN Flood - Surcharge par connexions TCP incomplètes
+hping3 -S -p 80 -i u1000 <cible>
+# ou
+for i in $(seq 1 1000); do nc -w 1 <cible> 80 & done
+
+# UDP Flood - Surcharge par paquets UDP
+hping3 --udp -p 53 -i u1000 <cible>
+```
+
+### 2. Saturation de table de flux
+
+```bash
+# Générer des flux uniques vers différentes combinaisons IP/port
+# Épuise la mémoire du switch OpenFlow
+for i in $(seq 1 500); do
+    ping -c 1 -W 1 10.0.0.$((i % 254 + 1)) &
+    nc -w 1 10.0.0.2 $((i + 1000)) &
+done
+```
+
+### 3. Scans de ports
+
+```bash
+# Scan horizontal (même port sur plusieurs IPs)
+for ip in $(seq 1 254); do
+    nc -z -w 1 10.0.0.$ip 80 &
+done
+
+# Scan vertical (plusieurs ports sur une IP)
+nc -z -w 1 10.0.0.2 1-1024
+
+# Scan furtif (délais aléatoires)
+# Voir attack_generator.py pour l'implémentation
+```
+
+### 4. Manipulation OpenFlow
+
+```bash
+# Packet-In Overflow - Paquets vers IPs inconnues
+# Chaque paquet génère un Packet-In vers le contrôleur
+for i in $(seq 1 1000); do
+    ping -c 1 -W 1 192.168.$((RANDOM % 255)).$((RANDOM % 255)) &
+done
+```
 
 ---
 
 ## 📊 Génération de données
 
+### Workflow complet
+
+```bash
+# 1. Démarrer le contrôleur (Terminal 1)
+source ryu_env/bin/activate
+ryu-manager controllers/monitoring_controller.py --verbose
+
+# 2. Exécuter l'expérience complète (Terminal 2)
+sudo -E env "PATH=$PATH" python3 scripts/run_full_experiment.py \
+    --duration-normal 60 \
+    --duration-attack 20
+
+# 3. Nettoyer et analyser le dataset
+python3 scripts/clean_and_analyze_dataset.py \
+    --input-dir data/ \
+    --output data/final_dataset.csv
+
+# 4. Vérifier le résultat
+head -20 data/final_dataset.csv
+wc -l data/final_dataset.csv
+```
+
+### Fichiers générés
+
+```
+data/
+├── network_traffic_20260221_143000.csv   # Dataset brut (par le contrôleur)
+├── network_traffic_20260221_150000.csv   # Autre session
+├── final_dataset.csv                      # Dataset nettoyé et enrichi
+```
+
 ### Fichier de sortie
 
-Le contrôleur génère `network_traffic.csv` avec les métriques réseau.
+Le dataset final contient plusieurs centaines de lignes avec :
+- Trafic normal varié (ping, iperf, HTTP simulé)
+- Différents types d'attaques labellisées automatiquement
+- Métriques calculées (PPS, BPS, taille moyenne paquets)
+- Features dérivées pour le Machine Learning
 
-### Format du CSV
+### Format du CSV final
 
 ```csv
-timestamp,src_ip,dst_ip,src_port,dst_port,protocol,packet_count,byte_count,duration,packets_per_second,bytes_per_second,label
-2026-01-28 15:30:00,10.0.0.1,10.0.0.2,5001,34567,TCP,1000,150000,10.5,95.24,14285.71,normal
-2026-01-28 15:30:05,10.0.0.5,10.0.0.1,0,0,OTHER,5000,420000,5.0,1000.0,84000.0,attack
+timestamp,src_ip,dst_ip,src_port,dst_port,protocol,packet_count,byte_count,duration,packets_per_second,bytes_per_second,label,avg_packet_size,protocol_encoded,label_encoded,attack_category,packets_per_second_norm
+2026-02-21 14:30:00,10.0.0.1,10.0.0.2,5001,34567,TCP,150,22500,10.5,14.29,2142.86,normal,150.0,0,0,normal,0.014
 ```
 
 ### Fichiers de logs
 
 ```
 logs/
-├── controller.log      # Logs du contrôleur Ryu
+├── controller.log          # Logs du contrôleur Ryu
 
 /tmp/
-├── ping_h1_h2.log      # Logs des pings
-├── iperf_server.log    # Logs serveur iperf
-├── iperf_client.log    # Logs client iperf
-├── attack_icmp_flood.log   # Logs attaque ICMP
-├── attack_tcp_flood.log    # Logs attaque TCP
+├── sdn_current_label.txt   # Fichier de signal pour la labellisation
+├── ping_h1_h2.log          # Logs des pings
+├── iperf_*.log             # Logs iperf
+├── attack_*.log            # Logs des attaques
 ```
 
 ---
