@@ -66,11 +66,40 @@ print(classification_report(y_test, y_pred)) # precision, recall, f1-score, supp
 joblib.dump(model, "random_forest_model.pkl")
 joblib.dump(le, "label_encoder.pkl")
 
-
-
-
-
-
-
-
 print("Modèle sauvegardé !") 
+
+# Étape 8 : Graphiques simples ------------------------------------------------------------------
+
+print("\nGénération des graphiques...")
+
+# Graphique 1 : Répartition Normal vs Attaque dans le dataset
+plt.figure(figsize=(10, 5))
+sns.countplot(data=df, x='label', palette='viridis')
+plt.title("Répartition des flux (Normaux vs Attaques)")
+plt.xlabel("Type de trafic")
+plt.ylabel("Nombre de lignes")
+plt.savefig("repartition_trafic.png")
+plt.show()
+
+# Graphique 2 : Matrice de Confusion Visuelle
+plt.figure(figsize=(8, 6))
+cm = confusion_matrix(y_test, y_pred)
+sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', 
+            xticklabels=le.classes_, yticklabels=le.classes_)
+plt.title("Matrice de Confusion : Performance de Détection")
+plt.ylabel('Vraie étiquette')
+plt.xlabel('Prédiction du modèle')
+plt.savefig("matrice_confusion.png")
+plt.show()
+
+# Graphique 3 : Importance des caractéristiques
+importances = model.feature_importances_
+plt.figure(figsize=(10, 5))
+plt.barh(FEATURES, importances, color='skyblue')
+plt.title("Quelles métriques sont les plus utiles pour détecter l'attaque ?")
+plt.xlabel("Degré d'importance")
+plt.savefig("importance_metriques.png")
+plt.show()
+
+
+
