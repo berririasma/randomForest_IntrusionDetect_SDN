@@ -5,26 +5,33 @@ Experience SDN simple: trafic normal + attaques
 import sys
 import os
 import time
+import argparse
 from mininet.net import Mininet
 from mininet.node import RemoteController
 from mininet.log import setLogLevel, info
+from mininet.link import TCLink
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from topos.network_topo import SecurityTopo
+from topos.network_topo import get_topo
 
 
 class SDNExperiment:
     """Experience SDN basique"""
     
-    def __init__(self):
+    def __init__(self, topo_name='tree', latency='2ms', loss=0):
+        self.topo_name = topo_name
+        self.latency = latency
+        self.loss = loss
         self.net = None
         
     def setup(self):
         """Cree et demarre le reseau"""
-        info('*** Creation du reseau\n')
+        info(f'*** Creation du reseau (topo={self.topo_name})\n')
+        topo = get_topo(self.topo_name, latency=self.latency, loss=self.loss)
         self.net = Mininet(
-            topo=SecurityTopo(),
+            topo=topo,
             controller=lambda name: RemoteController(name, ip='127.0.0.1', port=6653),
+            link=TCLink,
             autoSetMacs=True,
             autoStaticArp=True
         )
@@ -98,8 +105,15 @@ class SDNExperiment:
 
 
 def main():
+    parser = argparse.ArgumentParser(description='Experience SDN simple')
+    parser.add_argument('--topo', type=str, default='tree',
+                        choices=['tree', 'linear', 'mesh', 'fattree', 'star'])
+    parser.add_argument('--latency', type=str, default='2ms')
+    parser.add_argument('--loss', type=int, default=0)
+    args = parser.parse_args()
+    
     setLogLevel('info')
-    exp = SDNExperiment()
+    exp = SDNExperiment(topo_name=args.topo, latency=args.latency, loss=args.loss)
     sys.exit(exp.run())
 
 

@@ -7,7 +7,7 @@ Pour changer le label, écrire dans ce fichier depuis le script d'expérience.
 """
 from ryu.base import app_manager
 from ryu.controller import ofp_event
-from ryu.controller.handler import CONFIG_DISPATCHER, MAIN_DISPATCHER
+from ryu.controller.handler import CONFIG_DISPATCHER, MAIN_DISPATCHER, DEAD_DISPATCHER
 from ryu.controller.handler import set_ev_cls
 from ryu.ofproto import ofproto_v1_3
 from ryu.lib.packet import packet, ethernet, ipv4, tcp, udp
@@ -21,8 +21,9 @@ from datetime import datetime
 class MonitoringController(app_manager.RyuApp):
     OFP_VERSIONS = [ofproto_v1_3.OFP_VERSION]
     
-    # Fichier de signal pour le label dynamique
-    LABEL_FILE = '/tmp/sdn_current_label.txt'
+    # Fichier de signal pour le label dynamique (meme dossier que le script d'experience)
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    LABEL_FILE = os.path.join(base_dir, 'scripts', 'current_label.txt')
 
     def __init__(self, *args, **kwargs):
         super(MonitoringController, self).__init__(*args, **kwargs)
@@ -33,14 +34,21 @@ class MonitoringController(app_manager.RyuApp):
         self.flow_stats = {}
         self.port_stats = {}
         
-        # Label courant (modifiable dynamiquement)
+        # Label courant avec tracking des changements
         self.current_label = 'normal'
+        self.last_label_check = 0
+        self.label_change_count = 0
         
-        # Initialiser le fichier de label avec permissions ouvertes
-        # (pour permettre l'écriture par le script d'expérience qui tourne en sudo)
-        with open(self.LABEL_FILE, 'w') as f:
-            f.write('normal')
-        os.chmod(self.LABEL_FILE, 0o666)  # rw-rw-rw-
+        # Ne PAS réinitialiser le fichier de label ici - 
+        # laisser le script d'expérience le gérer
+        # On vérifie juste s'il existe, sinon on le crée
+        if not os.path.exists(self.LABEL_FILE):
+            with open(self.LABEL_FILE, 'w') as f:
+                f.write('normal')
+            try:
+                os.chmod(self.LABEL_FILE, 0o666)
+            except:
+                pass
         
         # Fichier CSV pour dataset (dans le dossier data/)
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -68,22 +76,58 @@ class MonitoringController(app_manager.RyuApp):
         self.logger.info("Fichier de label: %s", self.LABEL_FILE)
         
     def _get_current_label(self):
-        """Lire le label courant depuis le fichier de signal"""
+        """Lire le label courant depuis le fichier de signal - lecture à chaque appel"""
         try:
             if os.path.exists(self.LABEL_FILE):
+                # Force fresh read by not caching
                 with open(self.LABEL_FILE, 'r') as f:
                     label = f.read().strip()
                     if label:
+                        # Log quand le label change
+                        if label != self.current_label:
+                            self.label_change_count += 1
+                            self.logger.info("[LABEL CHANGE #%d] %s -> %s", 
+                                           self.label_change_count, self.current_label, label)
+                            self.current_label = label
                         return label
         except Exception as e:
             self.logger.warning("Erreur lecture label: %s", e)
-        return 'normal'
+        return self.current_label  # Return cached label on error instead of 'normal'
+
+    @set_ev_cls(ofp_event.EventOFPStateChange, [MAIN_DISPATCHER, DEAD_DISPATCHER])
+    def _state_change_handler(self, ev):
+        """Gère la connexion/déconnexion des switches"""
+        datapath = ev.datapath
+        if ev.state == MAIN_DISPATCHER:
+            # Nouveau switch connecté - réinitialiser son état MAC
+            if datapath.id in self.mac_to_port:
+                del self.mac_to_port[datapath.id]
+            self.datapaths[datapath.id] = datapath
+            self.logger.info("Switch %s connecte (état réinitialisé)", datapath.id)
+        elif ev.state == DEAD_DISPATCHER:
+            # Switch déconnecté - nettoyer son état
+            if datapath.id in self.datapaths:
+                del self.datapaths[datapath.id]
+            if datapath.id in self.mac_to_port:
+                del self.mac_to_port[datapath.id]
+            self.logger.info("Switch %s deconnecte (état nettoyé)", datapath.id)
+            
+            # Si plus aucun switch, réinitialiser complètement
+            if not self.datapaths:
+                self.logger.info("Plus aucun switch - réinitialisation complète")
+                self.mac_to_port = {}
+                self.flow_stats = {}
+                self.port_stats = {}
 
     @set_ev_cls(ofp_event.EventOFPSwitchFeatures, CONFIG_DISPATCHER)
     def switch_features_handler(self, ev):
         datapath = ev.msg.datapath
         ofproto = datapath.ofproto
         parser = datapath.ofproto_parser
+        
+        # Nettoyer l'ancien état MAC pour ce switch
+        if datapath.id in self.mac_to_port:
+            del self.mac_to_port[datapath.id]
         
         self.datapaths[datapath.id] = datapath
 
