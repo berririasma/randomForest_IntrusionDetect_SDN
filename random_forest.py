@@ -1,10 +1,18 @@
 #-----------------
 #Livrable 3 
 #-----------------
+import pandas as pd
+from sklearn.preprocessing import LabelEncoder
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+import joblib
+import matplotlib.pyplot as plt
+import seaborn as sns
 
 # Étape 1 : charger le fichier csv et le parcourir---------------------------------------------------
 
-df = pd.read_csv("network_traffic.csv")
+df = pd.read_csv("./data/network_traffic_20260308_120146.csv")
 
 #print(f"Nombre de lignes et colonnes :{df.shape}")       
 #print(f"Noms des colones : {df.columns}")     
