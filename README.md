@@ -122,6 +122,25 @@ python3 scripts/clean_and_analyze_dataset.py --input-dir data/ --output data/fin
 #   --stats-only            # Afficher uniquement les statistiques
 ```
 
+### Préparer le CSV pour random_forest.py
+
+`random_forest.py` lit le fichier `network_traffic.csv` avec les colonnes :
+`packet_count`, `byte_count`, `duration`, `packets_per_second`, `bytes_per_second`, `label`.
+
+Le script `normalize_data.py` permet de produire automatiquement ce format, avec un scaling robuste appris sur le train set.
+
+```bash
+# Génère un CSV directement compatible avec random_forest.py
+python3 normalize_data.py --input data/final_dataset.csv --rf-output network_traffic.csv
+```
+
+Sorties principales :
+- `data/prepared/train_normalized.csv`
+- `data/prepared/val_normalized.csv`
+- `data/prepared/test_normalized.csv`
+- `data/prepared/scaler_stats.json`
+- `network_traffic.csv` (fichier final pour `random_forest.py`)
+
 ### Lancement manuel (pour debug)
 
 ```bash
