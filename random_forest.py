@@ -12,7 +12,7 @@ import seaborn as sns
 
 # Étape 1 : charger le fichier csv et le parcourir---------------------------------------------------
 
-df = pd.read_csv("./network_traffic.csv")
+df = pd.read_csv("./data/prepared/val_normalized.csv")
 
 #print(f"Nombre de lignes et colonnes :{df.shape}")       
 #print(f"Noms des colones : {df.columns}")     
