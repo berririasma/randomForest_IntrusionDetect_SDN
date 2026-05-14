@@ -23,6 +23,11 @@ Ce projet fournit un environnement complet pour l'étude des attaques réseau da
 - **Open vSwitch** (OVS)
 - **Ryu SDN Framework** 4.34
 
+### Dépendances Python
+
+Les dépendances Python du projet sont listées dans [requirements.txt](requirements.txt) à la racine du dépôt.
+L'environnement `ryu_env/` reste local à la machine et ne doit pas être versionné.
+
 ### Vérification de l'installation
 
 ```bash
@@ -79,13 +84,17 @@ python -c "import ryu; print('Ryu OK')"
 # 1. Cloner ou accéder au projet
 cd /chemin/vers/cassiop
 
-# 2. Installer les dépendances système (si nécessaire)
-sudo ./install.sh
-
-# 3. Activer l'environnement virtuel
+# 2. Créer et activer l'environnement virtuel
+python3 -m venv ryu_env
 source ryu_env/bin/activate
 
-# 4. Vérifier l'installation
+# 3. Installer les dépendances Python
+pip install -r requirements.txt
+
+# 4. Installer les dépendances système (si nécessaire)
+sudo ./install.sh
+
+# 5. Vérifier l'installation
 ./diagnose.sh
 ```
 

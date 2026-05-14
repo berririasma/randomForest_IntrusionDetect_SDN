@@ -16,3 +16,9 @@ dist/
 
 # Jupyter
 .ipynb_checkpoints/
+
+# Generated datasets and local model artefacts, on n'envoie que les données prepared
+data/final_dataset.csv
+data/network_traffic_*.csv
+random_forest_request*.pkl
+

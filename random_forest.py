@@ -12,18 +12,24 @@ import seaborn as sns
 
 # Étape 1 : charger le fichier csv et le parcourir---------------------------------------------------
 
-df = pd.read_csv("./data/prepared/val_normalized.csv")
 
-#print(f"Nombre de lignes et colonnes :{df.shape}")       
-#print(f"Noms des colones : {df.columns}")     
-#print(f"Les cinq premières lignes : {df.head()}")      
-#print(df["label"].value_counts())  # combien de "normal", "attaque", etc.
+df_train = pd.read_csv("./data/prepared/train_normalized.csv")
+df_test = pd.read_csv("./data/prepared/test_normalized.csv")
+
+df_train = df_train[df_train["packet_count"] > 0] #Avec les valeurs normalisées on avait trop de valeurs à 0 
+df_test = df_test[df_test["packet_count"] > 0]
+
+df_train["label"] = df_train["label"].apply(lambda x: "normal" if x == "normal" else "attaque") # On renome toutes les types d'attaque en juste "attaques"
+df_test["label"] = df_test["label"].apply(lambda x: "normal" if x == "normal" else "attaque")
+
 
 #Étape 2 : préparer les données------------------------------------------------------------------
 
 # On sépare les features (ce qu'on observe) du label (ce qu'on veut prédire)
-FEATURES = ["packet_count", "byte_count", "duration", "packets_per_second", "bytes_per_second"]
+FEATURES = ["packet_count_norm", "byte_count_norm", "duration_norm", "packets_per_second_norm", "bytes_per_second_norm"]
+le = LabelEncoder()
 
+"""
 X = df[FEATURES]   # le tableau de features
 y = df["label"]    # la colonne qu'on veut prédire
 
@@ -32,7 +38,7 @@ y = df["label"]    # la colonne qu'on veut prédire
 
 #Étape 3 : Éncoder les labels------------------------------------------------------------------
 
-le = LabelEncoder()
+
 y = le.fit_transform(y)
 
 #print(y)
@@ -42,14 +48,20 @@ y = le.fit_transform(y)
 X_train, X_test, y_train, y_test = train_test_split( X, y, test_size=0.30,  
     random_state=42  # pour avoir le même résultat à chaque fois
 )
+"""
+
+X_train = df_train[FEATURES]
+y_train = le.fit_transform(df_train["label"])
+
+X_test = df_test[FEATURES]
+y_test = le.transform(df_test["label"])
 
 #Étape 5 : Entrainer le Random Forest-----------------------------------------------------------
-
 
 model = RandomForestClassifier(
     n_estimators=100,   #Nombre d'arbres dans la forêt
     max_depth=None,     #limite pour le nombre de questions que les arbres peuvent poser 
-    random_state=42     #Le aléatoire reste le même 
+    random_state=42,
 )
 
 model.fit(X_train, y_train)  
@@ -82,7 +94,7 @@ print("\nGénération des graphiques...")
 
 # Graphique 1 : Répartition Normal vs Attaque dans le dataset
 plt.figure(figsize=(10, 5))
-sns.countplot(data=df, x='label', palette='viridis')
+sns.countplot(data=df_test, x='label', palette='viridis')
 plt.title("Répartition des flux (Normaux vs Attaques)")
 plt.xlabel("Type de trafic")
 plt.ylabel("Nombre de lignes")
@@ -108,6 +120,8 @@ plt.title("Quelles métriques sont les plus utiles pour détecter l'attaque ?")
 plt.xlabel("Degré d'importance")
 plt.savefig("importance_metriques.png")
 plt.show()
+
+
 
 
 
