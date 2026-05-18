@@ -1,13 +1,13 @@
 # Fdb version 4
-["bibtex main"] 1779113032.26632 "main.aux" "main.bbl" "main" 1779113033.00558 0
+["bibtex main"] 1779117199.80112 "main.aux" "main.bbl" "main" 1779117201.61901 0
   "./references.bib" 1778846018 724 02b700ef872aa3f65d98ad1d20080a70 ""
   "/usr/share/texlive/texmf-dist/bibtex/bst/base/plain.bst" 1292289607 20613 bd3fbfa9f64872b81ac57a0dd2ed855f ""
-  "main.aux" 1779113032.88681 5232 3650e8aab05a25accc05ad2dd6122494 "pdflatex"
+  "main.aux" 1779117201.49291 5919 06e909a8272f180825e88594f5ec505e "pdflatex"
   (generated)
   "main.bbl"
   "main.blg"
   (rewritten before read)
-["pdflatex"] 1779113032.28844 "/home/paultulliez/Documents/2A/cassiop/cassiopee/article/main.tex" "main.pdf" "main" 1779113033.00576 0
+["pdflatex"] 1779117200.69426 "/home/paultulliez/Documents/2A/cassiop/cassiopee/article/main.tex" "main.pdf" "main" 1779117201.61942 0
   "/etc/texmf/web2c/texmf.cnf" 1778862707.17863 475 c0e671620eb5563b2130f56340a5fde8 ""
   "/home/paultulliez/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecbx1000.600pk" 1778863010.97368 25396 3fc7f40b90455d09ea753d45099ccb0c ""
   "/home/paultulliez/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecbx1095.600pk" 1778863003.68558 28952 993513ce4ff22b06d56ebe2e55707169 ""
@@ -21,7 +21,7 @@
   "/home/paultulliez/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecti1000.600pk" 1778863008.50165 31872 342cdffd217cdfd0f2e680c5930c87ec ""
   "/home/paultulliez/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecti1095.600pk" 1778863004.8956 35180 9c4412965459b193e16b178397b26b26 ""
   "/home/paultulliez/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ectt1095.600pk" 1778862999.60653 21952 dcb0556bae3c15dfa37d1fea71598dfd ""
-  "/home/paultulliez/Documents/2A/cassiop/cassiopee/article/main.tex" 1778864645.75247 48668 e1bfffe395198708ef7ece144cd55667 ""
+  "/home/paultulliez/Documents/2A/cassiop/cassiopee/article/main.tex" 1779117197.37063 53378 cba8ff17f480f590ea5826927d68f449 ""
   "/usr/share/texlive/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
   "/usr/share/texlive/texmf-dist/fonts/tfm/jknappen/ec/ecbx1000.tfm" 1136768653 3584 2d666ecf6d466d8b007246bc2f94d9da ""
   "/usr/share/texlive/texmf-dist/fonts/tfm/jknappen/ec/ecbx1095.tfm" 1136768653 3584 21b378cca2e40816b0e6d74a4dc98f04 ""
@@ -171,9 +171,9 @@
   "/usr/share/texmf/web2c/texmf.cnf" 1707919699 40399 f2c302f7d2af602abb742093540a5834 ""
   "/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map" 1778865529.42334 128067 403859e4d35fdff4c458758f0e5ea400 ""
   "/var/lib/texmf/web2c/pdftex/pdflatex.fmt" 1778865610 6808178 df3499c553899a1fd80b7fc01d5bc20d ""
-  "main.aux" 1779113032.88681 5232 3650e8aab05a25accc05ad2dd6122494 "pdflatex"
-  "main.bbl" 1779113032.28451 672 a3609f346cae9e8ea271f10172daf877 "bibtex main"
-  "main.tex" 1778864645.75247 48668 e1bfffe395198708ef7ece144cd55667 ""
+  "main.aux" 1779117201.49291 5919 06e909a8272f180825e88594f5ec505e "pdflatex"
+  "main.bbl" 1779117200.6869 672 a3609f346cae9e8ea271f10172daf877 "bibtex main"
+  "main.tex" 1779117197.37063 53378 cba8ff17f480f590ea5826927d68f449 ""
   (generated)
   "main.aux"
   "main.log"

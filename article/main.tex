@@ -387,6 +387,8 @@ f : \mathbb{R}^d \rightarrow \{0,1\}
 
 capable de prédire correctement l’étiquette associée à un flux réseau à partir de ses caractéristiques.
 
+Dans notre cadre applicatif, cette fonction est intégrée à une plateforme de surveillance destinée à assister l’administrateur réseau. L’enjeu n’est pas seulement de classifier des flux hors ligne, mais aussi de disposer d’un mécanisme exploitable pour signaler rapidement des comportements suspects, en particulier lorsque le contrôleur SDN est exposé à une surcharge de type \textit{Packet-In} ou à des attaques de déni de service.
+
 \subsection{Modèle Random Forest}
 
 Pour approximer la fonction $f$, nous utilisons un modèle de type Random Forest, qui appartient à la famille des méthodes d’ensemble. Ce modèle repose sur la construction d’un ensemble d’arbres de décision indépendants.
@@ -462,6 +464,26 @@ Cette capacité d’inférence rapide constitue un élément clé pour une utili
 
 Ainsi, la méthodologie proposée permet de structurer l’ensemble du processus de détection, depuis la donnée brute jusqu’à la décision finale, tout en garantissant rigueur expérimentale et reproductibilité.
 
+\section{Environnement expérimental et scénario d'exécution}\label{sec:environment}
+
+Cette section précise le cadre de validation utilisé pour générer les données d’apprentissage et de test. L’environnement repose sur une chaîne SDN complète composée de Mininet, d’Open vSwitch et du contrôleur Ryu, avec un support OpenFlow 1.3. Cette configuration permet d’émuler un réseau réaliste tout en conservant un contrôle strict sur les topologies, les charges générées et la labellisation des flux.
+
+\subsection{Plateforme de validation}
+
+Mininet est utilisé pour créer des hôtes Linux isolés et des liens virtuels paramétrables en bande passante, latence et pertes. Le contrôleur Ryu initialise une règle \textit{table-miss}, apprend dynamiquement les adresses MAC comme un switch L2 et collecte périodiquement les statistiques des flux via OpenFlow. Les enregistrements produits sont exportés sous forme CSV, ce qui alimente directement le pipeline de prétraitement et d’apprentissage.
+
+\subsection{Topologies et profils de charge}
+
+L’environnement a été conçu pour être générique et reproductible. Plusieurs topologies peuvent être utilisées sans modification structurelle majeure, notamment les topologies en arbre, linéaire, étoile, mesh et fat-tree. Le trafic légitime est généré selon plusieurs profils, tels que standard, burst, idle et mixed, afin de couvrir des comportements variés avant, pendant et après les attaques.
+
+Les attaques sont déclenchées depuis un hôte malveillant dédié, généralement h5 dans les topologies de test. Elles incluent des scénarios de type ICMP flood, TCP SYN flood, UDP flood, saturation de table de flux, scans de ports et surcharge \textit{Packet-In}. Cette alternance entre trafic normal et trafic malveillant permet une labellisation automatique cohérente des captures.
+
+\subsection{Exemple de séquence d'exécution}
+
+Un scénario type se déroule en quatre temps. D’abord, la topologie est lancée avec un contrôleur Ryu et un ensemble d’hôtes de test. Ensuite, un trafic normal est établi entre plusieurs hôtes afin de constituer une ligne de base. Puis une attaque est déclenchée depuis l’hôte malveillant vers une cible choisie, ce qui permet d’observer l’évolution des métriques réseau et de la charge du contrôleur. Enfin, l’attaque est arrêtée pour vérifier le retour à un comportement normal.
+
+Cette séquence rend possible la comparaison directe des métriques avant et après attaque, tout en produisant un jeu de données exploitable pour l’entraînement et l’évaluation du modèle.
+
 \section{Résultats et discussion}\label{sec:results}
 
 \subsection{Protocole expérimental}
@@ -488,17 +510,25 @@ Une analyse plus fine suggère que ces erreurs sont principalement liées à des
 
 Du côté des faux positifs, 292 flux normaux sont incorrectement classés comme malveillants. Bien que moins critiques en termes de sécurité, ces erreurs peuvent engendrer une surcharge opérationnelle et réduire la confiance dans le système.
 
+Dans un contexte opérationnel, ce compromis a un impact direct sur la réponse du contrôleur SDN. Un faux négatif signifie qu’une attaque active n’est pas détectée et peut continuer à saturer le plan de contrôle sans alerte. À l’inverse, un faux positif déclenche une alerte inutile, ce qui augmente la charge de supervision mais ne compromet pas immédiatement la disponibilité du réseau. Dans une mise en production, il serait donc préférable de privilégier le rappel sur la classe attaque, quitte à accepter davantage de fausses alertes.
+
 Ces résultats illustrent le compromis classique entre précision et rappel en détection d’intrusions. L’ajustement de ce compromis, par exemple via le réglage des hyperparamètres ou l’utilisation de techniques de calibration, constitue une piste d’amélioration importante.
 
 \subsection{Importance des caractéristiques}
 
-L’analyse de l’importance des variables montre que la durée des flux (\textit{duration}) est la caractéristique la plus discriminante, avec une contribution de 41\%. Cette dominance s’explique par le fait que les attaques simulées, en particulier les attaques DoS, génèrent des flux atypiques en termes de temporalité et d’intensité.
+L’analyse de l’importance des variables montre que la durée des flux (\textit{duration}) est la caractéristique la plus discriminante, avec une contribution de 41\%. Elle est suivie par \textit{packets\_per\_second} (22\%), \textit{byte\_count} (17\%), \textit{bytes\_per\_second} (11\%) et \textit{packet\_count} (8\%). Cette hiérarchie confirme que les dimensions temporelles et de débit portent l’essentiel du signal discriminant.
+
+Cette dominance s’explique par le fait que les attaques simulées, en particulier les attaques DoS, génèrent des flux atypiques en termes de temporalité et d’intensité. À l’inverse, un trafic normal intensif, tel qu’un transfert volumineux ou une sauvegarde, peut produire des signatures proches de celles d’un flood, ce qui explique une partie des erreurs observées.
 
 Les variables de débit, telles que \textit{packets\_per\_second} et \textit{bytes\_per\_second}, jouent également un rôle significatif, confirmant que les dynamiques temporelles sont plus informatives que les volumes absolus.
 
 Toutefois, cette forte dépendance à un nombre restreint de caractéristiques constitue une limite importante. Elle peut rendre le modèle vulnérable à des attaques adaptatives capables d’imiter les distributions statistiques dominantes. Ce phénomène est bien documenté dans la littérature sur les attaques adversariales en cybersécurité.
 
 L’enrichissement du jeu de caractéristiques apparaît donc essentiel, notamment par l’intégration de métriques temporelles avancées, de corrélations inter-flux ou de descripteurs comportementaux plus complexes.
+
+\subsection{Lecture qualitative du choix de modèle}
+
+Le choix du Random Forest correspond à un compromis pragmatique. Par rapport à des architectures profondes de type CNN-LSTM, le modèle reste plus léger, plus simple à déployer dans le contrôleur et plus rapide à l’inférence. En revanche, il modélise moins bien les dépendances temporelles fines, ce qui le rend moins adapté aux attaques discrètes de type \textit{low and slow}. Cette limite justifie l’exploration future de modèles hybrides, combinant détection rapide et analyse séquentielle plus riche.
 
 \subsection{Apport de l’environnement expérimental}
 
