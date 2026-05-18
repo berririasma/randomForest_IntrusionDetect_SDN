@@ -1,0 +1,28 @@
+\begin{thebibliography}{1}
+
+\bibitem{ref3}
+Author et~al.
+\newblock Detection and mitigation of low and slow ddos attack in sdn.
+\newblock In {\em IEEE}, 2022.
+
+\bibitem{ref2}
+Author et~al.
+\newblock Detection of attacks in sdn: How to conduct attacks.
+\newblock In {\em IEEE CBASE}, 2023.
+
+\bibitem{ref4}
+Author et~al.
+\newblock Detecting ddos attacks through ai driven sdn ids.
+\newblock In {\em IEEE CCNC}, 2024.
+
+\bibitem{ref1}
+Tang et~al.
+\newblock A ddos attack detection method based on cnn-lstm in sdn.
+\newblock In {\em IEEE CBASE}, 2023.
+
+\bibitem{cicids}
+Canadian~Institute for Cybersecurity.
+\newblock Cicids2017 dataset.
+\newblock 2017.
+
+\end{thebibliography}
