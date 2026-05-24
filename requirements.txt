@@ -36,6 +36,7 @@ setuptools==58.0.0
 six==1.17.0
 sortedcontainers==2.4.0
 stevedore==5.5.0
+streamlit>=1.36,<2.0
 threadpoolctl==3.6.0
 tinyrpc==1.1.7
 tzdata==2025.3

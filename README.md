@@ -150,16 +150,65 @@ Sorties principales :
 - `data/prepared/scaler_stats.json`
 - `network_traffic.csv` (fichier final pour `random_forest.py`)
 
-### Lancement manuel (pour debug)
+### Lancement manuel (debug)
 
 ```bash
-# Terminal 1 : Lancer le contrôleur
-source ryu_env/bin/activate
-ryu-manager controllers/monitoring_controller.py --verbose
+# Terminal 1 : Lancer l'expérience Mininet et le contrôleur
+sudo ./scripts/start_mininet_experiment.sh
 
-# Terminal 2 : Lancer l'ancienne expérience (moins complète)
-sudo -E env "PATH=$PATH" python3 scripts/run_experiment.py
+# Terminal 2 : Lancer l'interface de détection
+source ryu_env/bin/activate
+streamlit run scripts/realtime_detection_dashboard.py
 ```
+
+### Interface de détection en temps réel
+
+Une interface Streamlit permet de charger le modèle entraîné, de normaliser les métriques brutes du contrôleur et d'afficher un verdict `normal` / `dangereux`.
+
+L'interface a été simplifiée : elle expose désormais deux vues principales —
+- **Derniers flux** : affichage en quasi-temps réel des dernières lignes CSV produites par le contrôleur, normalisation et prédiction par le modèle.
+- **Mininet Live** : rappel du flux de lancement exact avec deux terminaux, un pour `sudo ./scripts/start_mininet_experiment.sh` et un pour `streamlit run scripts/realtime_detection_dashboard.py`.
+
+Pour lancer l'interface :
+
+```bash
+# 1. Entraîner et sauvegarder les artefacts si ce n'est pas déjà fait
+python3 random_forest.py
+
+# 2. Lancer l'expérience Mininet et le contrôleur dans un premier terminal
+sudo ./scripts/start_mininet_experiment.sh
+
+# 3. Lancer l'interface Streamlit dans un deuxième terminal
+source ryu_env/bin/activate
+streamlit run scripts/realtime_detection_dashboard.py
+```
+
+L'interface utilise ces fichiers :
+- `random_forest_model.pkl`
+- `label_encoder.pkl`
+- `data/prepared/scaler_stats.json`
+
+### Lancer Mininet et l'expérience depuis le dépôt (helper)
+
+Un helper script lance l'expérience Mininet et le contrôleur Ryu. Depuis la racine du dépôt :
+
+```bash
+# Rendre exécutable (la première fois)
+chmod +x scripts/start_mininet_experiment.sh
+
+# Lancer le helper (obligatoirement avec sudo)
+sudo ./scripts/start_mininet_experiment.sh
+```
+
+Si le helper échoue, relance-le simplement avec `sudo` dans un terminal :
+
+```bash
+sudo ./scripts/start_mininet_experiment.sh
+```
+
+Le dashboard Streamlit (onglet `Mininet Live`) rappelle ce flux : terminal 1 pour `sudo ./scripts/start_mininet_experiment.sh`, terminal 2 pour `streamlit run scripts/realtime_detection_dashboard.py`.
+
+Si un de ces fichiers manque, l'écran explique quoi générer avant la détection.
 
 ### Scripts individuels
 
